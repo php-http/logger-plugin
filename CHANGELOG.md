@@ -1,5 +1,11 @@
 # Change Log
 
+## 1.5.1 - 2026-12-28
+
+- Fixed passwords being logged: The `uri` in the log context no longer contains the user info
+  (`https://user:password@example.com`). The log message is created by the formatter provided by `php-http/message`.
+  Update that package as well to remove user info in all places.
+
 ## 1.5.0 - 2026-01-05
 
 - Added request uri to log context

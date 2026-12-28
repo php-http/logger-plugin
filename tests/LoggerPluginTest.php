@@ -2,6 +2,7 @@
 
 namespace Http\Client\Common\Plugin;
 
+use Http\Client\Exception;
 use Http\Client\Exception\HttpException;
 use Http\Client\Exception\NetworkException;
 use Http\Message\Formatter\SimpleFormatter;
@@ -10,6 +11,7 @@ use Http\Promise\RejectedPromise;
 use Nyholm\Psr7\Request;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;
 use PHPUnit\Framework\TestCase;
 
@@ -42,6 +44,34 @@ final class LoggerPluginTest extends TestCase
         self::assertSame('http://example.com/path?query=value#fragment', $this->logger->logMessages[0]['context']['uri']);
         self::assertSame("Received response:\n200 OK 1.1", $this->logger->logMessages[1]['info']);
         self::assertSame('http://example.com/path?query=value#fragment', $this->logger->logMessages[1]['context']['uri']);
+    }
+
+    #[DataProvider('provideResults')]
+    public function testDoesNotLogUserInfoInContext(\Closure $next): void
+    {
+        try {
+            $this->plugin->handleRequest(
+                new Request('GET', 'http://user:password@example.com/path?query=value'),
+                $next,
+                function () {}
+            )->wait();
+        } catch (Exception) {
+            // only the log is relevant here
+        }
+
+        self::assertCount(2, $this->logger->logMessages);
+        self::assertSame('http://example.com/path?query=value', $this->logger->logMessages[0]['context']['uri']);
+        self::assertSame('http://example.com/path?query=value', $this->logger->logMessages[1]['context']['uri']);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure}>
+     */
+    public static function provideResults(): iterable
+    {
+        yield 'response' => [fn (RequestInterface $req) => new FulfilledPromise(new Response())];
+        yield 'network exception' => [fn (RequestInterface $req) => new RejectedPromise(new NetworkException('Network error', $req))];
+        yield 'http exception' => [fn (RequestInterface $req) => new RejectedPromise(new HttpException('Not Found', $req, new Response()))];
     }
 
     public function testLogsRequestException()
