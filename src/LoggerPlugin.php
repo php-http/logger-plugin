@@ -31,15 +31,17 @@ final readonly class LoggerPlugin implements Plugin
     {
         $start = hrtime(true) / 1E6;
         $uid = uniqid('', true);
+        // the user info can contain a password
+        $uri = (string) $request->getUri()->withUserInfo('');
         $this->logger->info(
             sprintf("Sending request:\n%s", $this->formatter->formatRequest($request)),
             [
                 'uid' => $uid,
-                'uri' => (string) $request->getUri(),
+                'uri' => $uri,
             ]
         );
 
-        return $next($request)->then(function (ResponseInterface $response) use ($start, $uid, $request) {
+        return $next($request)->then(function (ResponseInterface $response) use ($start, $uid, $uri, $request) {
             $milliseconds = (int) round(hrtime(true) / 1E6 - $start);
             $formattedResponse = $this->formatter->formatResponseForRequest($response, $request);
             $this->logger->info(
@@ -47,12 +49,12 @@ final readonly class LoggerPlugin implements Plugin
                 [
                     'milliseconds' => $milliseconds,
                     'uid' => $uid,
-                    'uri' => (string) $request->getUri(),
+                    'uri' => $uri,
                 ]
             );
 
             return $response;
-        }, function (Exception $exception) use ($request, $start, $uid) {
+        }, function (Exception $exception) use ($request, $start, $uid, $uri) {
             $milliseconds = (int) round(hrtime(true) / 1E6 - $start);
             if ($exception instanceof Exception\HttpException) {
                 $formattedResponse = $this->formatter->formatResponseForRequest($exception->getResponse(), $exception->getRequest());
@@ -62,7 +64,7 @@ final readonly class LoggerPlugin implements Plugin
                         'exception' => $exception,
                         'milliseconds' => $milliseconds,
                         'uid' => $uid,
-                        'uri' => (string) $request->getUri(),
+                        'uri' => $uri,
                     ]
                 );
             } else {
@@ -72,7 +74,7 @@ final readonly class LoggerPlugin implements Plugin
                         'exception' => $exception,
                         'milliseconds' => $milliseconds,
                         'uid' => $uid,
-                        'uri' => (string) $request->getUri(),
+                        'uri' => $uri,
                     ]
                 );
             }
